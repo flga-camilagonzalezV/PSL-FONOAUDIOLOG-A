@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Reportes PSL - Fonoaudióloga Camila González</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .sidebar { background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%); }
+        .header { background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%); }
+        .btn-primary { background: #2E7D32; color: white; padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; transition: 0.3s; }
+        .btn-primary:hover { background: #1B5E20; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .badge { display: inline-block; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .badge-riesgo-sig { background: #EF5350; color: white; }
+        .badge-riesgo-mod { background: #FFA726; color: white; }
+        .badge-desempeño { background: #AB47BC; color: white; }
+        input, textarea, select { border: 1px solid #ddd; padding: 10px; border-radius: 6px; font-size: 14px; }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: #2E7D32; box-shadow: 0 0 4px rgba(46, 125, 50, 0.3); }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: 8px; padding: 30px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+<div id="app" class="flex h-screen">
+    <!-- SIDEBAR -->
+    <div class="sidebar w-64 text-white p-6 overflow-y-auto" id="sidebar">
+        <h1 class="text-2xl font-bold mb-8">Fonoaudióloga<br>Camila González</h1>
+        <div class="mb-6">
+            <p class="text-sm text-gray-200 mb-2" id="usuarioActual">Usuario: Cargando...</p>
+            <p class="text-xs text-gray-300 mb-3" id="tipoUsuario">Tipo: </p>
+            <button onclick="logout()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded">Cerrar sesión</button>
+        </div>
+        <nav id="navMenu"></nav>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- HEADER -->
+        <div class="header text-white p-6 shadow">
+            <h2 id="tituloActual" class="text-3xl font-bold">Sistema de Registro PSL</h2>
+            <p class="text-green-100 mt-1">Escuela José Martí - 1° Básico</p>
+        </div>
+
+        <!-- CONTENIDO -->
+        <div class="flex-1 overflow-y-auto p-6">
+            <div id="mainContent"></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: LOGIN -->
+<div id="modalLogin" class="modal active">
+    <div class="modal-content">
+        <h2 class="text-3xl font-bold mb-6">Fonoaudióloga Camila González</h2>
+        <p class="text-gray-600 mb-6">Sistema de Registro y Seguimiento PSL</p>
+        
+        <form onsubmit="login(event)">
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Usuario</label>
+                <input type="text" id="usuarioInput" placeholder="Tu usuario" required autofocus>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Contraseña</label>
+                <input type="password" id="passwordInput" placeholder="Tu contraseña" required>
+            </div>
+            <button type="submit" class="btn-primary w-full mb-4">Iniciar Sesión</button>
+        </form>
+
+        <hr class="my-4">
+        
+        <p class="text-sm text-gray-600 mb-4"><strong>Credenciales de prueba:</strong></p>
+        <div class="bg-gray-50 p-3 rounded mb-4 text-sm">
+            <p><strong>Fonoaudióloga:</strong></p>
+            <p>Usuario: <code>camila</code></p>
+            <p>Contraseña: <code>psl2024</code></p>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: CREAR ESTUDIANTE -->
+<div id="modalCrearEstudiante" class="modal">
+    <div class="modal-content">
+        <h3 class="text-2xl font-bold mb-4">Agregar Estudiante</h3>
+        <form onsubmit="crearEstudiante(event)">
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Nombre Completo</label>
+                <input type="text" id="nombreEst" required>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block font-bold mb-2">Edad</label>
+                    <input type="number" id="edadEst" value="6" required>
+                </div>
+                <div>
+                    <label class="block font-bold mb-2">Género</label>
+                    <select id="generoEst">
+                        <option>Masculino</option>
+                        <option>Femenino</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Email Papá/Mamá (para acceso)</label>
+                <input type="email" id="emailPapa" placeholder="ejemplo@gmail.com" required>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Usuario para papá</label>
+                <input type="text" id="usuarioPapa" placeholder="ej: papa_valentina" required>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Contraseña para papá</label>
+                <input type="text" id="passwordPapa" placeholder="ej: 1234" required>
+            </div>
+            <div class="flex gap-3">
+                <button type="submit" class="btn-primary flex-1">Crear Estudiante</button>
+                <button type="button" onclick="cerrarModal('modalCrearEstudiante')" class="flex-1 bg-gray-300 text-gray-700 rounded py-2">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: EDITAR ESTUDIANTE -->
+<div id="modalEditarEstudiante" class="modal">
+    <div class="modal-content">
+        <h3 class="text-2xl font-bold mb-4">Editar Estudiante</h3>
+        <form onsubmit="guardarEdicionEstudiante(event)">
+            <input type="hidden" id="editEstudianteId">
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Nombre Completo</label>
+                <input type="text" id="editNombreEst" required>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block font-bold mb-2">Edad</label>
+                    <input type="number" id="editEdadEst" required>
+                </div>
+                <div>
+                    <label class="block font-bold mb-2">Género</label>
+                    <select id="editGeneroEst">
+                        <option>Masculino</option>
+                        <option>Femenino</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Email Papá/Mamá</label>
+                <input type="email" id="editEmailPapa" required>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Usuario para papá</label>
+                <input type="text" id="editUsuarioPapa" required>
+            </div>
+            <div class="mb-4">
+                <label class="block font-bold mb-2">Contraseña para papá</label>
+                <input type="text" id="editPasswordPapa" required>
+            </div>
+            <div class="flex gap-3">
+                <button type="submit" class="btn-primary flex-1">Guardar Cambios</button>
+                <button type="button" onclick="cerrarModal('modalEditarEstudiante')" class="flex-1 bg-gray-300 text-gray-700 rounded py-2">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<script>
+// ============ TABLA CONVERSIÓN PSL - 6 AÑOS NSB ============
+const tablaConversion = {
+    palabras: {0:41.9, 1:46.7, 2:51.4, 3:56.2, 4:61, 5:65.7, 6:70.5, 7:75.2, 8:80.0},
+    silabas: {0:26.6, 1:30, 2:33.4, 3:36.9, 4:40.3, 5:43.8, 6:47.2, 7:50.7, 8:54.1, 9:57.6, 10:61, 11:64.5, 12:67.9, 13:71.4, 14:74.8, 15:78.3, 16:81.7},
+    adicion: {0:37.3, 1:41.9, 2:46.4, 3:50.9, 4:55.5, 5:60.0, 6:64.6, 7:69.1, 8:73.6},
+    reconocimiento: {0:46.2, 1:51, 2:55.7, 3:60.5, 4:65.2, 5:70, 6:74.8, 7:79.5, 8:84.3},
+    sintesis: {0:46.2, 1:51, 2:55.7, 3:60.5, 4:65.2, 5:70, 6:74.8, 7:79.5, 8:84.3},
+    analisis: {0:46.2, 1:51, 2:55.7, 3:60.5, 4:65.2, 5:70, 6:74.8, 7:79.5, 8:84.3}
+};
+
+// ============ DATOS ============
+let usuarioActual = null;
+let tipoUsuarioActual = null;
+let estudianteVisiblidad = null;
+
+let datosApp = {
+    usuarios: [
+        { usuario: 'camila', password: 'psl2024', tipo: 'fonoaudiologa', nombre: 'Camila González' }
+    ],
+    estudiantes: [],
+    evaluaciones: [],
+    sesiones: []
+};
+
+// ============ FUNCIONES LOGIN ============
+function login(e) {
+    e.preventDefault();
+    const usuario = document.getElementById('usuarioInput').value;
+    const password = document.getElementById('passwordInput').value;
+    
+    let usuarioEncontrado = datosApp.usuarios.find(u => u.usuario === usuario && u.password === password);
+    
+    if (usuarioEncontrado) {
+        usuarioActual = usuario;
+        tipoUsuarioActual = 'fonoaudiologa';
+        estudianteVisiblidad = null;
+        localStorage.setItem('usuarioFOONOVA', usuario);
+        localStorage.setItem('tipoUsuario', 'fonoaudiologa');
+        localStorage.setItem('datosApp', JSON.stringify(datosApp));
+    } else {
+        const papa = datosApp.estudiantes.find(e => e.usuarioPapa === usuario && e.passwordPapa === password);
+        if (papa) {
+            usuarioActual = usuario;
+            tipoUsuarioActual = 'papa';
+            estudianteVisiblidad = papa.id;
+            localStorage.setItem('usuarioFOONOVA', usuario);
+            localStorage.setItem('tipoUsuario', 'papa');
+            localStorage.setItem('estudianteId', papa.id);
+        } else {
+            alert('Usuario o contraseña incorrectos');
+            return;
+        }
+    }
+    
+    cerrarModal('modalLogin');
+    inicializarInterfaz();
+    cargarDatos();
+}
+
+function logout() {
+    usuarioActual = null;
+    tipoUsuarioActual = null;
+    estudianteVisiblidad = null;
+    localStorage.removeItem('usuarioFOONOVA');
+    localStorage.removeItem('tipoUsuario');
+    localStorage.removeItem('estudianteId');
+    document.getElementById('modalLogin').classList.add('active');
+}
+
+// ============ INICIALIZACIÓN ============
+function inicializarInterfaz() {
+    const navMenu = document.getElementById('navMenu');
+    
+    document.getElementById('usuarioActual').textContent = `Usuario: ${usuarioActual}`;
+    document.getElementById('tipoUsuario').textContent = `Tipo: ${tipoUsuarioActual === 'fonoaudiologa' ? 'Fonoaudióloga (Admin)' : 'Papá/Mamá'}`;
+    
+    if (tipoUsuarioActual === 'fonoaudiologa') {
+        navMenu.innerHTML = `
+            <button onclick="mostrarTab('dashboard')" class="w-full text-left py-3 px-4 rounded mb-2 hover:bg-green-700">📊 Dashboard</button>
+            <button onclick="mostrarTab('estudiantes')" class="w-full text-left py-3 px-4 rounded mb-2 hover:bg-green-700">👥 Estudiantes</button>
+            <button onclick="mostrarTab('nueva-evaluacion')" class="w-full text-left py-3 px-4 rounded mb-2 hover:bg-green-700">➕ Nueva Evaluación</button>
+            <button onclick="mostrarTab('nueva-sesion')" class="w-full text-left py-3 px-4 rounded mb-2 hover:bg-green-700">📝 Nueva Sesión</button>
+            <button onclick="mostrarTab('credenciales')" class="w-full text-left py-3 px-4 rounded hover:bg-green-700">🔗 Links Papás</button>
+        `;
+    } else {
+        navMenu.innerHTML = `
+            <button onclick="mostrarTab('mi-reporte')" class="w-full text-left py-3 px-4 rounded mb-2 hover:bg-green-700">📋 Mi Reporte</button>
+            <button onclick="mostrarTab('mi-progreso')" class="w-full text-left py-3 px-4 rounded hover:bg-green-700">📈 Mi Progreso</button>
+        `;
+    }
+    
+    mostrarTab('dashboard');
+}
+
+function cargarDatos() {
+    const saved = localStorage.getItem('datosApp');
+    if (saved) {
+        datosApp = JSON.parse(saved);
+    }
+    if (tipoUsuarioActual === 'fonoaudiologa') {
+        mostrarDashboard();
+    } else {
+        mostrarReportePapa();
+    }
+}
+
+// ============ TABS ============
+function mostrarTab(tab) {
+    if (tipoUsuarioActual === 'fonoaudiologa') {
+        if (tab === 'dashboard') mostrarDashboard();
+        else if (tab === 'estudiantes') mostrarEstudiantes();
+        else if (tab === 'nueva-evaluacion') mostrarFormularioEvaluacion();
+        else if (tab === 'nueva-sesion') mostrarFormularioSesion();
+        else if (tab === 'credenciales') mostrarCredencialesPapas();
+    } else {
+        if (tab === 'mi-reporte') mostrarReportePapa();
+        else if (tab === 'mi-progreso') mostrarProgresoPapa();
+    }
+    
+    document.getElementById('tituloActual').textContent = 
+        tab === 'dashboard' ? '📊 Dashboard' :
+        tab === 'estudiantes' ? '👥 Estudiantes' :
+        tab === 'nueva-evaluacion' ? '➕ Nueva Evaluación PSL' :
+        tab === 'nueva-sesion' ? '📝 Nueva Sesión' :
+        tab === 'credenciales' ? '🔗 Links para Papás' :
+        tab === 'mi-reporte' ? '📋 Mi Reporte' :
+        '📈 Mi Progreso';
+}
+
+// ============ DASHBOARD ============
+function mostrarDashboard() {
+    const html = `
+        <div class="grid grid-cols-4 gap-6 mb-6">
+            <div class="card">
+                <p class="text-gray-600 text-sm mb-2">Total Estudiantes</p>
+                <p class="text-4xl font-bold text-green-700">${datosApp.estudiantes.length}</p>
+            </div>
+            <div class="card">
+                <p class="text-gray-600 text-sm mb-2">Total Evaluaciones</p>
+                <p class="text-4xl font-bold text-blue-700">${datosApp.evaluaciones.length}</p>
+            </div>
+            <div class="card">
+                <p class="text-gray-600 text-sm mb-2">Total Sesiones</p>
+                <p class="text-4xl font-bold text-orange-700">${datosApp.sesiones.length}</p>
+            </div>
+            <div class="card">
+                <p class="text-gray-600 text-sm mb-2">Última actividad</p>
+                <p class="text-sm font-bold text-gray-700">${new Date().toLocaleDateString('es-CL')}</p>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3 class="text-xl font-bold mb-4">Resumen de Estudiantes</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-gray-100 border-b">
+                            <th class="px-4 py-2 text-left">Estudiante</th>
+                            <th class="px-4 py-2 text-center">Evaluaciones</th>
+                            <th class="px-4 py-2 text-center">Sesiones</th>
+                            <th class="px-4 py-2 text-center">Último Promedio T</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${datosApp.estudiantes.map(est => {
+                            const evals = datosApp.evaluaciones.filter(e => e.estudianteId === est.id);
+                            const sesiones = datosApp.sesiones.filter(s => s.estudianteId === est.id);
+                            const lastEval = evals.length > 0 ? evals[evals.length - 1] : null;
+                            const promedioT = lastEval ? calcularPromedioT(lastEval) : 'N/A';
+                            
+                            return `<tr class="border-b hover:bg-gray-50">
+                                <td class="px-4 py-2"><strong>${est.nombre}</strong></td>
+                                <td class="px-4 py-2 text-center">${evals.length}</td>
+                                <td class="px-4 py-2 text-center">${sesiones.length}</td>
+                                <td class="px-4 py-2 text-center"><strong>${promedioT}</strong></td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+// ============ ESTUDIANTES ============
+function mostrarEstudiantes() {
+    const html = `
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-2xl font-bold">Gestión de Estudiantes</h3>
+            <button onclick="abrirModal('modalCrearEstudiante')" class="btn-primary">+ Agregar Estudiante</button>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            ${datosApp.estudiantes.map(est => {
+                const evals = datosApp.evaluaciones.filter(e => e.estudianteId === est.id);
+                const lastEval = evals.length > 0 ? evals[evals.length - 1] : null;
+                const promedioT = lastEval ? calcularPromedioT(lastEval) : 'N/A';
+                const categoria = lastEval ? obtenerCategoria(promedioT) : 'Sin evaluar';
+                const badgeClass = categoria.includes('SIGNIFICATIVO') ? 'badge-riesgo-sig' : categoria.includes('MODERADO') ? 'badge-riesgo-mod' : 'badge-desempeño';
+                
+                return `<div class="card">
+                    <h4 class="font-bold mb-2">${est.nombre}</h4>
+                    <p class="text-sm text-gray-600 mb-2">Edad: ${est.edad}</p>
+                    <p class="text-xs text-gray-500 mb-3">Email papá: ${est.email}</p>
+                    ${lastEval ? `<span class="badge ${badgeClass}">${categoria}</span>` : '<span class="badge" style="background: #ccc; color: white;">Sin evaluar</span>'}
+                    <p class="text-xs text-gray-600 mt-2">Promedio T: ${promedioT}</p>
+                    <div class="mt-4 flex gap-2">
+                        <button onclick="editarEstudiante(${est.id})" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-1 rounded text-sm">✏️ Editar</button>
+                        <button onclick="eliminarEstudiante(${est.id})" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-1 rounded text-sm">🗑️ Eliminar</button>
+                    </div>
+                </div>`;
+            }).join('')}
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+// ============ NUEVA EVALUACIÓN ============
+function mostrarFormularioEvaluacion() {
+    const html = `
+        <div class="card max-w-3xl">
+            <h3 class="text-2xl font-bold mb-6">Nueva Evaluación PSL</h3>
+            <p class="text-gray-600 mb-6">Ingresa los puntajes brutos de cada subtest. La app calcula automáticamente los Puntajes T.</p>
+            <form onsubmit="guardarEvaluacion(event)">
+                <div class="mb-4">
+                    <label class="block font-bold mb-2">Estudiante</label>
+                    <select id="selEstudiante" required>
+                        <option value="">Selecciona...</option>
+                        ${datosApp.estudiantes.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold mb-2">Fecha de Evaluación</label>
+                    <input type="date" id="fechaEval" required>
+                </div>
+                
+                <div class="bg-blue-50 p-4 rounded mb-6 border-l-4 border-blue-400">
+                    <h4 class="font-bold mb-3">I. ANÁLISIS DE PALABRAS</h4>
+                    <div class="mb-4">
+                        <label class="block font-bold mb-2">Puntaje Bruto (0-8)</label>
+                        <input type="number" id="pbjPalabras" min="0" max="8" required class="w-full">
+                    </div>
+                </div>
+
+                <div class="bg-green-50 p-4 rounded mb-6 border-l-4 border-green-400">
+                    <h4 class="font-bold mb-3">II. ANÁLISIS DE SÍLABAS</h4>
+                    <div class="mb-4">
+                        <label class="block font-bold mb-2">Puntaje Bruto (0-16)</label>
+                        <input type="number" id="pbjSilabas" min="0" max="16" required class="w-full">
+                    </div>
+                </div>
+
+                <div class="bg-purple-50 p-4 rounded mb-6 border-l-4 border-purple-400">
+                    <h4 class="font-bold mb-3">III. ADICIÓN SILÁBICA</h4>
+                    <div class="mb-4">
+                        <label class="block font-bold mb-2">Puntaje Bruto (0-8)</label>
+                        <input type="number" id="pbjAdicion" min="0" max="8" required class="w-full">
+                    </div>
+                </div>
+
+                <div class="bg-orange-50 p-4 rounded mb-6 border-l-4 border-orange-400">
+                    <h4 class="font-bold mb-3">IV. RECONOCIMIENTO DE SONIDO INICIAL</h4>
+                    <div class="mb-4">
+                        <label class="block font-bold mb-2">Puntaje Bruto (0-8)</label>
+                        <input type="number" id="pbjReconocimiento" min="0" max="8" required class="w-full">
+                    </div>
+                </div>
+
+                <div class="bg-red-50 p-4 rounded mb-6 border-l-4 border-red-400">
+                    <h4 class="font-bold mb-3">V. SÍNTESIS FONÉMICA</h4>
+                    <div class="mb-4">
+                        <label class="block font-bold mb-2">Puntaje Bruto (0-8)</label>
+                        <input type="number" id="pbjSintesis" min="0" max="8" required class="w-full">
+                    </div>
+                </div>
+
+                <div class="bg-indigo-50 p-4 rounded mb-6 border-l-4 border-indigo-400">
+                    <h4 class="font-bold mb-3">VI. ANÁLISIS FONÉMICO</h4>
+                    <div class="mb-4">
+                        <label class="block font-bold mb-2">Puntaje Bruto (0-8)</label>
+                        <input type="number" id="pbjAnalisis" min="0" max="8" required class="w-full">
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block font-bold mb-2">Observaciones</label>
+                    <textarea id="obsEval" rows="4" placeholder="Conducta, factores que afectaron..."></textarea>
+                </div>
+                <button type="submit" class="btn-primary w-full">Guardar Evaluación</button>
+            </form>
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+    document.getElementById('fechaEval').valueAsDate = new Date();
+}
+
+function guardarEvaluacion(e) {
+    e.preventDefault();
+    const eval = {
+        id: Date.now(),
+        estudianteId: parseInt(document.getElementById('selEstudiante').value),
+        fecha: document.getElementById('fechaEval').value,
+        pbjPalabras: parseInt(document.getElementById('pbjPalabras').value),
+        pbjSilabas: parseInt(document.getElementById('pbjSilabas').value),
+        pbjAdicion: parseInt(document.getElementById('pbjAdicion').value),
+        pbjReconocimiento: parseInt(document.getElementById('pbjReconocimiento').value),
+        pbjSintesis: parseInt(document.getElementById('pbjSintesis').value),
+        pbjAnalisis: parseInt(document.getElementById('pbjAnalisis').value),
+        observaciones: document.getElementById('obsEval').value
+    };
+    
+    datosApp.evaluaciones.push(eval);
+    guardarDatos();
+    alert('Evaluación guardada ✓');
+    mostrarFormularioEvaluacion();
+}
+
+// ============ NUEVA SESIÓN ============
+function mostrarFormularioSesion() {
+    const html = `
+        <div class="card max-w-2xl">
+            <h3 class="text-2xl font-bold mb-6">Nueva Sesión</h3>
+            <form onsubmit="guardarSesion(event)">
+                <div class="mb-4">
+                    <label class="block font-bold mb-2">Estudiante</label>
+                    <select id="selEst2" required>
+                        <option value="">Selecciona...</option>
+                        ${datosApp.estudiantes.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block font-bold mb-2">Fecha</label>
+                        <input type="date" id="fechaSes" required>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-2">Duración (min)</label>
+                        <input type="number" id="durSes" min="1" max="120" value="20" class="w-full">
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold mb-2">Actividades</label>
+                    <textarea id="actSes" rows="3" placeholder="Ej: Conteo de palabras, palmadas silábicas..."></textarea>
+                </div>
+                <div class="mb-4">
+                    <label class="block font-bold mb-2">Observaciones Clínicas</label>
+                    <textarea id="obsSes" rows="4"></textarea>
+                </div>
+                <button type="submit" class="btn-primary w-full">Guardar Sesión</button>
+            </form>
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+    document.getElementById('fechaSes').valueAsDate = new Date();
+}
+
+function guardarSesion(e) {
+    e.preventDefault();
+    const sesion = {
+        id: Date.now(),
+        estudianteId: parseInt(document.getElementById('selEst2').value),
+        fecha: document.getElementById('fechaSes').value,
+        duracion: parseInt(document.getElementById('durSes').value),
+        actividades: document.getElementById('actSes').value,
+        observaciones: document.getElementById('obsSes').value
+    };
+    
+    datosApp.sesiones.push(sesion);
+    guardarDatos();
+    alert('Sesión guardada ✓');
+    mostrarFormularioSesion();
+}
+
+// ============ CREDENCIALES PAPÁS ============
+function mostrarCredencialesPapas() {
+    const html = `
+        <div class="card max-w-2xl">
+            <h3 class="text-2xl font-bold mb-6">🔗 Links para Papás</h3>
+            <p class="text-gray-600 mb-6">Copia y pega estos datos a los papás por WhatsApp. Cada papá tiene acceso SOLO a su hijo.</p>
+            
+            <div class="space-y-6">
+                ${datosApp.estudiantes.map(est => `
+                    <div class="border-l-4 border-green-500 pl-4 py-4 bg-green-50 rounded">
+                        <p class="font-bold text-lg mb-2">${est.nombre}</p>
+                        <p class="text-sm text-gray-600 mb-3">Papá/Mamá: ${est.email}</p>
+                        
+                        <div class="bg-white p-3 rounded border border-green-200 mb-3">
+                            <p class="text-xs font-bold text-green-700 mb-2">CREDENCIALES DE ACCESO:</p>
+                            <p class="text-sm"><strong>Usuario:</strong> <code>${est.usuarioPapa}</code></p>
+                            <p class="text-sm"><strong>Contraseña:</strong> <code>${est.passwordPapa}</code></p>
+                        </div>
+                        
+                        <button onclick="copiarAlPortapapeles('Usuario: ${est.usuarioPapa}\\nContraseña: ${est.passwordPapa}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">
+                            📋 Copiar credenciales
+                        </button>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+// ============ REPORTE PAPÁ ============
+function mostrarReportePapa() {
+    const est = datosApp.estudiantes.find(e => e.id === estudianteVisiblidad);
+    const evals = datosApp.evaluaciones.filter(e => e.estudianteId === estudianteVisiblidad).sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const sesiones = datosApp.sesiones.filter(s => s.estudianteId === estudianteVisiblidad).sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    
+    const lastEval = evals.length > 0 ? evals[0] : null;
+    const promedioT = lastEval ? calcularPromedioT(lastEval) : null;
+    const categoria = lastEval ? obtenerCategoria(promedioT) : null;
+    
+    const html = `
+        <div class="max-w-3xl">
+            <div class="card mb-6">
+                <h2 class="text-3xl font-bold mb-4">Reporte de ${est.nombre}</h2>
+                <p class="text-gray-600">Edad: ${est.edad} años | Desde el ${est.fechaIngreso}</p>
+            </div>
+            
+            ${lastEval ? `
+                <div class="card mb-6">
+                    <h3 class="text-2xl font-bold mb-4">Última Evaluación PSL</h3>
+                    <p class="text-sm text-gray-600 mb-4">Fecha: ${lastEval.fecha}</p>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-blue-50 p-4 rounded">
+                            <p class="text-xs text-gray-600 mb-1">I. Análisis Palabras</p>
+                            <p class="text-2xl font-bold text-blue-700">${lastEval.pbjPalabras}/8</p>
+                            <p class="text-xs text-gray-500">T: ${tablaConversion.palabras[lastEval.pbjPalabras]}</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded">
+                            <p class="text-xs text-gray-600 mb-1">II. Análisis Sílabas</p>
+                            <p class="text-2xl font-bold text-green-700">${lastEval.pbjSilabas}/16</p>
+                            <p class="text-xs text-gray-500">T: ${tablaConversion.silabas[lastEval.pbjSilabas]}</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded">
+                            <p class="text-xs text-gray-600 mb-1">III. Adición Silábica</p>
+                            <p class="text-2xl font-bold text-purple-700">${lastEval.pbjAdicion}/8</p>
+                            <p class="text-xs text-gray-500">T: ${tablaConversion.adicion[lastEval.pbjAdicion]}</p>
+                        </div>
+                        <div class="bg-orange-50 p-4 rounded">
+                            <p class="text-xs text-gray-600 mb-1">IV. Reconocimiento Inicial</p>
+                            <p class="text-2xl font-bold text-orange-700">${lastEval.pbjReconocimiento}/8</p>
+                            <p class="text-xs text-gray-500">T: ${tablaConversion.reconocimiento[lastEval.pbjReconocimiento]}</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded">
+                            <p class="text-xs text-gray-600 mb-1">V. Síntesis Fonémica</p>
+                            <p class="text-2xl font-bold text-red-700">${lastEval.pbjSintesis}/8</p>
+                            <p class="text-xs text-gray-500">T: ${tablaConversion.sintesis[lastEval.pbjSintesis]}</p>
+                        </div>
+                        <div class="bg-indigo-50 p-4 rounded">
+                            <p class="text-xs text-gray-600 mb-1">VI. Análisis Fonémico</p>
+                            <p class="text-2xl font-bold text-indigo-700">${lastEval.pbjAnalisis}/8</p>
+                            <p class="text-xs text-gray-500">T: ${tablaConversion.analisis[lastEval.pbjAnalisis]}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-50 p-4 rounded mb-4">
+                        <p class="text-sm font-bold mb-2">Resultado General:</p>
+                        <p class="text-2xl font-bold text-gray-800 mb-2">Promedio T: <strong>${promedioT}</strong></p>
+                        <span class="badge ${categoria.includes('SIGNIFICATIVO') ? 'badge-riesgo-sig' : categoria.includes('MODERADO') ? 'badge-riesgo-mod' : 'badge-desempeño'}">${categoria}</span>
+                    </div>
+                    
+                    ${lastEval.observaciones ? `
+                        <div class="bg-yellow-50 p-4 rounded border-l-4 border-yellow-400">
+                            <p class="text-sm font-bold mb-2">Observaciones:</p>
+                            <p class="text-sm">${lastEval.observaciones}</p>
+                        </div>
+                    ` : ''}
+                </div>
+            ` : `
+                <div class="card mb-6 bg-yellow-50 border-l-4 border-yellow-400">
+                    <p class="text-lg font-bold">⚠️ Sin evaluación aún</p>
+                    <p class="text-gray-600 mt-2">La fonoaudióloga completará la evaluación PSL próximamente.</p>
+                </div>
+            `}
+            
+            <div class="card">
+                <h3 class="text-2xl font-bold mb-4">Sesiones Realizadas (${sesiones.length})</h3>
+                ${sesiones.length > 0 ? `
+                    <div class="space-y-4">
+                        ${sesiones.slice(0, 10).map(ses => `
+                            <div class="border-b pb-4">
+                                <p class="font-bold">${ses.fecha}</p>
+                                <p class="text-sm text-gray-600">Duración: ${ses.duracion} minutos</p>
+                                <p class="text-sm mt-2"><strong>Actividades:</strong> ${ses.actividades}</p>
+                                ${ses.observaciones ? `<p class="text-sm mt-2"><strong>Observaciones:</strong> ${ses.observaciones}</p>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <p class="text-gray-600">Aún no hay sesiones registradas.</p>
+                `}
+            </div>
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+// ============ PROGRESO PAPÁ ============
+function mostrarProgresoPapa() {
+    const evals = datosApp.evaluaciones.filter(e => e.estudianteId === estudianteVisiblidad).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+    
+    const html = `
+        <div class="max-w-3xl">
+            <div class="card">
+                <h3 class="text-2xl font-bold mb-4">📈 Mi Progreso</h3>
+                ${evals.length > 1 ? `
+                    <p class="text-gray-600 mb-6">Se han realizado ${evals.length} evaluaciones. Aquí puedes ver la evolución:</p>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-gray-100 border-b">
+                                    <th class="px-4 py-2 text-left">Fecha</th>
+                                    <th class="px-4 py-2 text-center">Palabras</th>
+                                    <th class="px-4 py-2 text-center">Sílabas</th>
+                                    <th class="px-4 py-2 text-center">Adición</th>
+                                    <th class="px-4 py-2 text-center">Reconoc.</th>
+                                    <th class="px-4 py-2 text-center">Síntesis</th>
+                                    <th class="px-4 py-2 text-center">Análisis</th>
+                                    <th class="px-4 py-2 text-center">Promedio T</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${evals.map(ev => {
+                                    const promT = calcularPromedioT(ev);
+                                    return `<tr class="border-b">
+                                        <td class="px-4 py-2 font-bold">${ev.fecha}</td>
+                                        <td class="px-4 py-2 text-center">${ev.pbjPalabras}</td>
+                                        <td class="px-4 py-2 text-center">${ev.pbjSilabas}</td>
+                                        <td class="px-4 py-2 text-center">${ev.pbjAdicion}</td>
+                                        <td class="px-4 py-2 text-center">${ev.pbjReconocimiento}</td>
+                                        <td class="px-4 py-2 text-center">${ev.pbjSintesis}</td>
+                                        <td class="px-4 py-2 text-center">${ev.pbjAnalisis}</td>
+                                        <td class="px-4 py-2 text-center font-bold">${promT}</td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                ` : `
+                    <p class="text-gray-600">Se necesitan al menos 2 evaluaciones para ver el progreso. La fonoaudióloga completará la siguiente evaluación pronto.</p>
+                `}
+            </div>
+        </div>
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+// ============ UTILIDADES ============
+function calcularPromedioT(eval) {
+    const ptPalabras = tablaConversion.palabras[eval.pbjPalabras];
+    const ptSilabas = tablaConversion.silabas[eval.pbjSilabas];
+    const ptAdicion = tablaConversion.adicion[eval.pbjAdicion];
+    const ptReconocimiento = tablaConversion.reconocimiento[eval.pbjReconocimiento];
+    const ptSintesis = tablaConversion.sintesis[eval.pbjSintesis];
+    const ptAnalisis = tablaConversion.analisis[eval.pbjAnalisis];
+    
+    const promedio = (ptPalabras + ptSilabas + ptAdicion + ptReconocimiento + ptSintesis + ptAnalisis) / 6;
+    return Math.round(promedio * 10) / 10;
+}
+
+function obtenerCategoria(promedioT) {
+    if (promedioT < 40) return 'RIESGO SIGNIFICATIVO';
+    if (promedioT < 50) return 'RIESGO MODERADO';
+    if (promedioT < 60) return 'DESEMPEÑO ESPERADO';
+    return 'DESEMPEÑO SUPERIOR';
+}
+
+function crearEstudiante(e) {
+    e.preventDefault();
+    const est = {
+        id: Date.now(),
+        nombre: document.getElementById('nombreEst').value,
+        edad: parseInt(document.getElementById('edadEst').value),
+        genero: document.getElementById('generoEst').value,
+        email: document.getElementById('emailPapa').value,
+        usuarioPapa: document.getElementById('usuarioPapa').value,
+        passwordPapa: document.getElementById('passwordPapa').value,
+        fechaIngreso: new Date().toISOString().split('T')[0]
+    };
+    
+    datosApp.estudiantes.push(est);
+    guardarDatos();
+    cerrarModal('modalCrearEstudiante');
+    alert('Estudiante creado ✓');
+    mostrarEstudiantes();
+}
+
+function editarEstudiante(id) {
+    const est = datosApp.estudiantes.find(e => e.id == id);
+    if (!est) return;
+    
+    document.getElementById('editEstudianteId').value = id;
+    document.getElementById('editNombreEst').value = est.nombre;
+    document.getElementById('editEdadEst').value = est.edad;
+    document.getElementById('editGeneroEst').value = est.genero;
+    document.getElementById('editEmailPapa').value = est.email;
+    document.getElementById('editUsuarioPapa').value = est.usuarioPapa;
+    document.getElementById('editPasswordPapa').value = est.passwordPapa;
+    
+    abrirModal('modalEditarEstudiante');
+}
+
+function eliminarEstudiante(id) {
+    if (confirm('¿Eliminar estudiante y todos sus datos? Esta acción no se puede deshacer.')) {
+        datosApp.estudiantes = datosApp.estudiantes.filter(e => e.id !== id);
+        datosApp.evaluaciones = datosApp.evaluaciones.filter(e => e.estudianteId !== id);
+        datosApp.sesiones = datosApp.sesiones.filter(s => s.estudianteId !== id);
+        guardarDatos();
+        mostrarEstudiantes();
+        alert('Estudiante eliminado ✓');
+    }
+}
+
+function guardarEdicionEstudiante(e) {
+    e.preventDefault();
+    const id = parseInt(document.getElementById('editEstudianteId').value);
+    const est = datosApp.estudiantes.find(e => e.id == id);
+    
+    if (!est) return;
+    
+    est.nombre = document.getElementById('editNombreEst').value;
+    est.edad = parseInt(document.getElementById('editEdadEst').value);
+    est.genero = document.getElementById('editGeneroEst').value;
+    est.email = document.getElementById('editEmailPapa').value;
+    est.usuarioPapa = document.getElementById('editUsuarioPapa').value;
+    est.passwordPapa = document.getElementById('editPasswordPapa').value;
+    
+    guardarDatos();
+    cerrarModal('modalEditarEstudiante');
+    alert('Estudiante actualizado ✓');
+    mostrarEstudiantes();
+}
+
+function copiarAlPortapapeles(texto) {
+    navigator.clipboard.writeText(texto).then(() => {
+        alert('✓ Copiado al portapapeles');
+    });
+}
+
+function guardarDatos() {
+    localStorage.setItem('datosApp', JSON.stringify(datosApp));
+}
+
+function abrirModal(id) {
+    document.getElementById(id).classList.add('active');
+}
+
+function cerrarModal(id) {
+    document.getElementById(id).classList.remove('active');
+}
+
+// Inicializar
+window.addEventListener('load', function() {
+    const usuarioGuardado = localStorage.getItem('usuarioFOONOVA');
+    if (usuarioGuardado) {
+        usuarioActual = usuarioGuardado;
+        tipoUsuarioActual = localStorage.getItem('tipoUsuario');
+        estudianteVisiblidad = parseInt(localStorage.getItem('estudianteId'));
+        cargarDatos();
+        inicializarInterfaz();
+        document.getElementById('modalLogin').classList.remove('active');
+    }
+    
+    const saved = localStorage.getItem('datosApp');
+    if (saved) datosApp = JSON.parse(saved);
+});
+</script>
+
+</body>
+</html>
